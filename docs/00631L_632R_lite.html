@@ -42,6 +42,7 @@ body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--tx);
 .ei:hover{background:var(--sf2)}
 .ei.on{background:var(--sf2)} .ei.on.lo{border-left-color:var(--bl)} .ei.on.sh{border-left-color:var(--sh)}
 .em{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.em.lo-hf{background:#14b8a6} .tg.lo-hf{background:rgba(20,184,166,.15);color:#14b8a6}
 .em.lo-en{background:var(--bl)} .em.lo-ex{background:var(--dn)}
 .em.sh-en{background:var(--sh)} .em.sh-ex{background:var(--am)}
 .ed{font:500 13px 'JetBrains Mono',monospace} .ep{color:var(--tx2);font-size:11px;margin-top:1px;line-height:1.3}
@@ -92,7 +93,8 @@ body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--tx);
 <div class="cb">
 <div id="cT" style="font-weight:500"></div>
 <div class="lg">
-<div class="li"><div class="ld" style="background:rgba(59,130,246,.18)"></div>持有 00631L</div>
+<div class="li"><div class="ld" style="background:rgba(59,130,246,.18)"></div>00631L 全倉</div>
+<div class="li"><div class="ld" style="background:rgba(20,184,166,.35)"></div>00631L 半倉</div>
 <div class="li"><div class="ld" style="background:rgba(168,85,247,.18)"></div>持有 00632R</div>
 <div class="li"><div class="ld" style="background:rgba(139,147,168,.05)"></div>空手</div>
 </div>
@@ -170,9 +172,9 @@ function draw(){
   let ss=vs;
   for(let i=vs+1;i<=ve;i++){
     const end=i>=ve;
-    if(end||yD[i].pos!==yD[ss].pos){
+    if(end||yD[i].pos!==yD[ss].pos||yD[i].w!==yD[ss].w){
       const p=yD[ss].pos;
-      cx.fillStyle = p===1?'rgba(59,130,246,0.10)':(p===-1?'rgba(168,85,247,0.10)':'rgba(139,147,168,0.03)');
+      cx.fillStyle = p===1?(yD[ss].w===50?'rgba(20,184,166,0.16)':'rgba(59,130,246,0.10)'):(p===-1?'rgba(168,85,247,0.10)':'rgba(139,147,168,0.03)');
       const x0=Math.max(PL,xS(ss)-bw),x1=Math.min(PL+cw,xS(end?i-1:i)+bw);
       cx.fillRect(x0,kP.y,x1-x0,kP.h);
       if(!end)ss=i;
@@ -267,10 +269,10 @@ function draw(){
     const si=d2i[ev.d];
     if(si===undefined||si<vs||si>=ve)return;
     const sx=xS(si),isE=ev.type==='entry',isLong=ev.side==='LONG',isSel=sE&&sE.d===ev.d;
-    const color=isLong?(isE?'#5b9cf6':'#4ec9a0'):(isE?'#a855f7':'#f59e0b');
+    const isH=ev.type==='half'||ev.type==='full',color=isH?'#14b8a6':isLong?(isE?'#5b9cf6':'#4ec9a0'):(isE?'#a855f7':'#f59e0b');
     cx.save();cx.setLineDash([4,3]);cx.strokeStyle=color;cx.lineWidth=isSel?1.5:0.7;cx.globalAlpha=isSel?0.9:0.4;
     cx.beginPath();cx.moveTo(sx,kP.y);cx.lineTo(sx,kP.y+kP.h);cx.stroke();cx.restore();
-    const label=(isLong?'L':'S')+(isE?'+':'-');
+    const label=isH?(ev.type==='half'?'½':'L1'):(isLong?'L':'S')+(isE?'+':'-');
     cx.font='bold 9px JetBrains Mono';cx.textAlign='center';
     cx.fillStyle=color;cx.globalAlpha=isSel?1:0.7;
     cx.fillText(label,sx,isE?kP.y+kP.h-4:kP.y+11);cx.globalAlpha=1;
@@ -321,8 +323,12 @@ function draw(){
   }
 }
 
+function evCls(ev){return ev.type==='half'||ev.type==='full'?'lo-hf':(ev.side==='LONG'?'lo':'sh')+'-'+(ev.type==='entry'?'en':'ex')}
+function holdStr(r){return r.pos===1?(r.w===50?'<span style="color:#14b8a6">00631L 半倉</span>':'<span style="color:var(--bl)">00631L 全倉</span>'):(r.pos===-1?'<span style="color:var(--sh)">持有 00632R</span>':'<span style="color:var(--tx2)">空手</span>')}
 function eventLabel(ev,sg){
   const isE=ev.type==='entry',isLong=ev.side==='LONG',sym=isLong?'00631L':'00632R';
+  if(ev.type==='half') return '00631L 賣出一半';
+  if(ev.type==='full') return '00631L 買回至全倉';
   if(isE) return isLong ? '00631L 進場' : '00632R 開空';
   const pnlSign = sg ? (sg.pnl>=0 ? '停利' : '停損') : '平倉';
   return `${sym} ${pnlSign}`;
@@ -351,8 +357,7 @@ function renderList(){
       return `<span style="font-size:11px;font-weight:500">${lab}</span>${pnl}`;
     }).join(' <span style="color:var(--tx2);margin:0 3px">/</span> ');
     const dotsHTML=evs.map(ev=>{
-      const isE=ev.type==='entry',isLong=ev.side==='LONG';
-      return `<div class="em ${(isLong?'lo':'sh')+'-'+(isE?'en':'ex')}"></div>`;
+      return `<div class="em ${evCls(ev)}"></div>`;
     }).join('');
     const pricesHTML=evs.map(ev=>{
       const sym=ev.side==='LONG'?'00631L':'00632R';
@@ -389,7 +394,7 @@ function showDtGroup(evs){
     const seg=isE
       ? SG.find(s=>s.entry_exec===ev.d&&s.side===ev.side&&s.ongoing)
       : SG.find(s=>s.exit_exec===ev.d&&s.side===ev.side);
-    const tgClass=(isLong?'lo':'sh')+'-'+(isE?'en':'ex');
+    const tgClass=evCls(ev);
     const label=eventLabel(ev,seg);
     const sym=isLong?'00631L':'00632R';
     const ongoingTag = (seg && seg.ongoing) ? '<span style="color:var(--tx2);font-size:10px;margin-left:6px">持倉中</span>' : '';
@@ -397,10 +402,10 @@ function showDtGroup(evs){
     if(seg){
       const pc=seg.pnl;
       const sellLabel = seg.ongoing ? '目前價' : '賣出';
-      const pnlLabel = seg.ongoing ? '預估損益' : '損益';
+      const pnlLabel = (seg.ongoing ? '預估損益' : '損益') + (seg.px_pnl!=null ? '(含減半)' : '');
       // 跨除息：sell 顯示 "$raw ($adj)"
       const sellDisplay = seg.sell_p_adj ? `$${seg.sell_p} <span style="color:var(--tx2);font-size:10px">($${seg.sell_p_adj} 還原)</span>` : `$${seg.sell_p}`;
-      h+=`<div class="ic"><span class="il">買進</span><span class="iv">$${seg.buy_p}</span></div><div class="ic"><span class="il">${sellLabel}</span><span class="iv">${sellDisplay}</span></div><div class="ic"><span class="il">${pnlLabel}</span><span class="iv ${pc>=0?'pnl-pos':'pnl-neg'}">${pc>=0?'+':''}${pc.toFixed(2)}%</span></div><div class="ic"><span class="il">持有天</span><span class="iv">${seg.days}d</span></div>`;
+      h+=`<div class="ic"><span class="il">買進</span><span class="iv">$${seg.buy_p}</span></div><div class="ic"><span class="il">${sellLabel}</span><span class="iv">${sellDisplay}</span></div><div class="ic"><span class="il">${pnlLabel}</span><span class="iv ${pc>=0?'pnl-pos':'pnl-neg'}">${pc>=0?'+':''}${pc.toFixed(2)}%</span></div>${seg.px_pnl!=null?`<div class="ic"><span class="il">00631L 漲跌</span><span class="iv">${seg.px_pnl>=0?'+':''}${seg.px_pnl.toFixed(2)}%</span></div>`:''}<div class="ic"><span class="il">持有天</span><span class="iv">${seg.days}d</span></div>`;
     }
     h+=`</div></div>`;
   });
@@ -409,7 +414,7 @@ function showDtGroup(evs){
 
 function showDayInfo(r){
   const dp=document.getElementById('dp');dp.classList.add('show');
-  const stStr=r.pos===1?'<span style="color:var(--bl)">持有 00631L</span>':(r.pos===-1?'<span style="color:var(--sh)">持有 00632R</span>':'<span style="color:var(--tx2)">空手</span>');
+  const stStr=holdStr(r);
   let h=`<div class="dh">${r.d} ${stStr}</div>`;
   h+=`<div class="ds"><h4>TAIEX</h4><div class="ig"><div class="ic"><span class="il">開</span><span class="iv">${r.o}</span></div><div class="ic"><span class="il">高</span><span class="iv">${r.h}</span></div><div class="ic"><span class="il">低</span><span class="iv">${r.l}</span></div><div class="ic"><span class="il">收</span><span class="iv">${r.c}</span></div></div></div>`;
   dp.innerHTML=h;sE=null;draw();
@@ -511,7 +516,7 @@ cv.addEventListener('mousemove',e=>{
   const ratio=(mx-PL)/cm.cw;const idx=Math.round(cm.vs+ratio*cm.vLen-0.5);
   if(idx<cm.vs||idx>=cm.ve){tip.style.display='none';return}
   const r=yD[idx];
-  let html=`<b>${r.d}</b> ${r.pos===1?'<span style="color:var(--bl)">持有 00631L</span>':(r.pos===-1?'<span style="color:var(--sh)">持有 00632R</span>':'<span style="color:var(--tx2)">空手</span>')}`;
+  let html=`<b>${r.d}</b> ${holdStr(r)}`;
   html+=`<br>開${r.o} 高${r.h} 低${r.l} 收${r.c}`;
   tip.style.display='block';
   let tx=e.clientX+14,ty=e.clientY-60;
